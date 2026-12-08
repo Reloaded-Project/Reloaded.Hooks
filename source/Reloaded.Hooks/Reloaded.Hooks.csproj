@@ -52,6 +52,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Reloaded.Hooks.Tests.X64" />
+  </ItemGroup>
+
+  <ItemGroup>
     <NativeLibs Remove="*.cs" />
   </ItemGroup>
 
