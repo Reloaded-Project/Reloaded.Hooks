@@ -30,8 +30,8 @@ namespace Reloaded.Hooks.Tools
 
         private static object _lock = new object();
 
-        private static readonly object _bufferLock = new object();
-        private static readonly List<MemoryBuffer> _buffers = new List<MemoryBuffer>();
+        internal static readonly object _bufferLock = new object();
+        internal static readonly List<MemoryBuffer> _buffers = new List<MemoryBuffer>();
 
         static Utilities()
         {
