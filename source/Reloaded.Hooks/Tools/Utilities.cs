@@ -30,8 +30,9 @@ namespace Reloaded.Hooks.Tools
 
         private static object _lock = new object();
 
-        private static readonly object _bufferLock = new object();
-        private static readonly List<MemoryBuffer> _buffers = new List<MemoryBuffer>();
+        // Note: This is internal because it's used in tests.
+        internal static readonly object _bufferLock = new object();
+        internal static readonly List<MemoryBuffer> _buffers = new List<MemoryBuffer>();
 
         static Utilities()
         {
@@ -87,6 +88,22 @@ namespace Reloaded.Hooks.Tools
         private static string Architecture(bool is64bit) => is64bit ? "use64" : "use32";
 
         private static string SetAddress(nuint address) => $"org {address}";
+
+        // On x64, keep the pointer below 0x80000000.
+        // 
+        // Reason illustrated below:
+        // 
+        //    | Address    | Bytes                   |
+        //    |------------|-------------------------|
+        //    | 0x7FFF0000 | FF 24 25 00 00 FF 7F    |
+        //    | 0x80010000 | 67 FF 24 25 00 00 01 80 |
+        //
+        // When we build an absolute jump/call; an encoding that uses 8 bytes
+        // is needed instead of 7; due to signed/unsigned.
+        //
+        // However, our default library settings assume a limit of 7 bytes.
+        // So we need to cap where we set the target at.
+        private static nuint GetSlotMaxAddress(bool is64bit) => is64bit ? (nuint)Int32.MaxValue : UInt32.MaxValue;
 
         /// <summary>
         /// Writes a pointer to a given target address in unmanaged, non-reclaimable memory.
@@ -193,7 +210,7 @@ namespace Reloaded.Hooks.Tools
         /// <param name="is64bit">True to generate x64 code, else false (x86 code).</param>
         public static string GetAbsoluteJumpMnemonics(nuint target, bool is64bit)
         {
-            var buffer = FindOrCreateBufferInRange(IntPtr.Size, 1, UInt32.MaxValue);
+            var buffer = FindOrCreateBufferInRange(IntPtr.Size, 1, GetSlotMaxAddress(is64bit));
             nuint functionPointer = buffer.Add(ref target);
 
             if (is64bit) return "jmp qword [qword " + functionPointer + "]";
@@ -207,7 +224,7 @@ namespace Reloaded.Hooks.Tools
         /// <param name="is64bit">True to generate x64 code, else false (x86 code).</param>
         public static string GetAbsoluteCallMnemonics(nuint target, bool is64bit)
         {
-            var buffer = FindOrCreateBufferInRange(IntPtr.Size, 1, UInt32.MaxValue);
+            var buffer = FindOrCreateBufferInRange(IntPtr.Size, 1, GetSlotMaxAddress(is64bit));
             nuint functionPointer = buffer.Add(ref target);
 
             if (is64bit) return "call qword [qword " + functionPointer + "]";
